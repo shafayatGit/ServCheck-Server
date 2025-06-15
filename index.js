@@ -4,7 +4,8 @@ const app = express()
 const port = process.env.PORT || 3000
 const {
     MongoClient,
-    ServerApiVersion
+    ServerApiVersion,
+    ObjectId
 } = require('mongodb');
 require('dotenv').config()
 
@@ -31,14 +32,26 @@ async function run() {
 
         const servicesCollection = client.db("ServCheck").collection("services")
 
+        // for posting all services
         app.post("/services", async (req, res) => {
             const newService = req.body
             const result = await servicesCollection.insertOne(newService)
             res.send(result)
         })
 
+        // for getting all services
         app.get("/services", async (req, res) => {
             const result = await servicesCollection.find().toArray()
+            res.send(result)
+        })
+
+        // for getting specific one service
+        app.get("/services/:id", async (req, res) => {
+            const id = req.params.id
+            const query = {
+                _id: new ObjectId(id)
+            }
+            const result = await servicesCollection.findOne(query)
             res.send(result)
         })
 
