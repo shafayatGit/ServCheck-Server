@@ -31,6 +31,7 @@ async function run() {
     try {
 
         const servicesCollection = client.db("ServCheck").collection("services")
+        const reviewsCollection = client.db("ServCheck").collection("reviews")
 
         // for posting all services
         app.post("/services", async (req, res) => {
@@ -41,7 +42,13 @@ async function run() {
 
         // for getting all services
         app.get("/services", async (req, res) => {
-            const result = await servicesCollection.find().toArray()
+            const email = req.query.email
+            const query = {}
+            if (email) {
+                query.email = email
+            }
+            const cursor = servicesCollection.find(query)
+            const result = await cursor.toArray()
             res.send(result)
         })
 
@@ -54,6 +61,47 @@ async function run() {
             const result = await servicesCollection.findOne(query)
             res.send(result)
         })
+
+        app.patch("/services/:id", async (req, res) => {
+            const id = req.params.id
+
+            const filter = {
+                _id: new ObjectId(id)
+            }
+            const updatedService = req.body
+            const updateDoc = {
+                $set: updatedService
+
+            }
+            const result = await servicesCollection.updateOne(filter, updateDoc)
+            res.send(result)
+        })
+        // Delete
+        app.delete("/services/:id", async (req, res) => {
+            const id = req.params.id
+            const query = {
+                _id: new ObjectId(id)
+            }
+            const result = await servicesCollection.deleteOne(query)
+            res.send(result)
+        })
+
+
+
+
+        // review section
+        app.post("/reviews", async (req, res) => {
+            const newReviews = req.body
+            const result = await reviewsCollection.insertOne(newReviews)
+            res.send(result)
+        })
+
+
+        app.get("/reviews", async (req, res) => {
+            const result = await reviewsCollection.find().toArray()
+            res.send(result)
+        })
+
 
 
 
