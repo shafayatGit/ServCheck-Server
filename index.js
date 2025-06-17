@@ -40,12 +40,14 @@ admin.initializeApp({
 
 const verifyFirebaseToken = async (req, res, next) => {
     const authHeader = req.headers.authorization
+    console.log(authHeader)
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
         return res.status(401).send({
             message: 'unauthorized access'
         })
     }
     const token = authHeader.split(' ')[1]
+    console.log(token)
     try {
         const decoded = await admin.auth().verifyIdToken(token)
         req.decoded = decoded
@@ -81,16 +83,35 @@ async function run() {
         })
 
         // for getting all services
-        app.get("/services", verifyFirebaseToken, verifyTokenByEmail, async (req, res) => {
+        app.get("/services", async (req, res) => {
+            // const email = req.query.email
+
+            // // if (email !== req.decoded.email) {
+            // //     return res.status(403).send({
+            // //         message: 'forbidden access'
+            // //     })
+            // // }
+
+            // // console.log('req from headers', req.headers)
+            // const query = {}
+            // if (email) {
+            //     query.email = email
+            // }
+            const cursor = servicesCollection.find()
+            const result = await cursor.toArray()
+            res.send(result)
+        })
+
+        app.get("/MyServices", verifyFirebaseToken, async (req, res) => {
             const email = req.query.email
 
-            // if (email !== req.decoded.email) {
-            //     return res.status(403).send({
-            //         message: 'forbidden access'
-            //     })
-            // }
+            // // // if (email !== req.decoded.email) {
+            // // //     return res.status(403).send({
+            // // //         message: 'forbidden access'
+            // // //     })
+            // // // }
 
-            // console.log('req from headers', req.headers)
+            // // // console.log('req from headers', req.headers)
             const query = {}
             if (email) {
                 query.email = email
@@ -101,8 +122,9 @@ async function run() {
         })
 
 
+
         // for getting specific one service
-        app.get("/services/:id", async (req, res) => {
+        app.get("/services/:id", verifyFirebaseToken, async (req, res) => {
             const id = req.params.id
             const query = {
                 _id: new ObjectId(id)
@@ -147,7 +169,17 @@ async function run() {
         })
 
         // for getting all services
-        app.get("/reviews", verifyFirebaseToken, verifyTokenByEmail, async (req, res) => {
+        app.get("/reviews", async (req, res) => {
+            // const email = req.query.email
+            // const query = {}
+            // if (email) {
+            //     query.email = email
+            // }
+            const cursor = reviewsCollection.find()
+            const result = await cursor.toArray()
+            res.send(result)
+        })
+        app.get("/myReviews", verifyFirebaseToken, async (req, res) => {
             const email = req.query.email
             const query = {}
             if (email) {
@@ -159,12 +191,56 @@ async function run() {
         })
 
         app.get("/reviews/:id", async (req, res) => {
+            try {
+                const id = req.params.id;
+                // if (!ObjectId.isValid(id)) {
+                //     return res.status(400).send({
+                //         error: "Invalid ID format"
+                //     });
+                // }
+
+                const query = {
+                    cardId: id
+                };
+
+                const result = await reviewsCollection.find(query).toArray();
+
+                if (!result) {
+                    return res.status(404).send({
+                        error: "Review not found"
+                    });
+                }
+
+                res.send(result);
+            } catch (error) {
+                console.error("Error fetching review:", error);
+                res.status(500).send({
+                    error: "Internal Server Error"
+                });
+            }
+        });
+        // updating review
+        app.patch("/reviews/:id", async (req, res) => {
+            const id = req.params.id
+
+            const filter = {
+                _id: new ObjectId(id)
+            }
+            const updatedReview = req.body
+            const updateDoc = {
+                $set: updatedReview
+
+            }
+            const result = await reviewsCollection.updateOne(filter, updateDoc)
+            res.send(result)
+        })
+        // deleting review
+        app.delete("/reviews/:id", async (req, res) => {
             const id = req.params.id
             const query = {
                 _id: new ObjectId(id)
             }
-            const result = await reviewsCollection.findOne(query)
-            console.log(result)
+            const result = await reviewsCollection.deleteOne(query)
             res.send(result)
         })
 
@@ -174,11 +250,11 @@ async function run() {
 
 
         // Connect the client to the server	(optional starting in v4.7)
-        await client.connect();
-        // Send a ping to confirm a successful connection
-        await client.db("admin").command({
-            ping: 1
-        });
+        // await client.connect();
+        // // Send a ping to confirm a successful connection
+        // await client.db("admin").command({
+        //     ping: 1
+        // });
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
     } finally {
         // Ensures that the client will close when you finish/error
