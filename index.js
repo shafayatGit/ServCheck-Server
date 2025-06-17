@@ -91,14 +91,29 @@ async function run() {
 
         // review section
         app.post("/reviews", async (req, res) => {
-            const newReviews = req.body
-            const result = await reviewsCollection.insertOne(newReviews)
+            const newReview = req.body
+            const result = await reviewsCollection.insertOne(newReview)
             res.send(result)
         })
 
-
+        // for getting all services
         app.get("/reviews", async (req, res) => {
-            const result = await reviewsCollection.find().toArray()
+            const email = req.query.email
+            const query = {}
+            if (email) {
+                query.email = email
+            }
+            const cursor = reviewsCollection.find(query)
+            const result = await cursor.toArray()
+            res.send(result)
+        })
+
+        app.get("/reviews/:id", async (req, res) => {
+            const id = req.params.id
+            const query = {
+                _id: new ObjectId(id)
+            }
+            const result = await reviewsCollection.findOne(query)
             res.send(result)
         })
 
