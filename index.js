@@ -1,13 +1,17 @@
+require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
 const app = express()
+const admin = require("firebase-admin");
+
+const serviceAccount = require("./firebase-adminsdk-service-key.json");
 const port = process.env.PORT || 3000
 const {
     MongoClient,
     ServerApiVersion,
     ObjectId
 } = require('mongodb');
-require('dotenv').config()
+
 
 // middleware
 app.use(cors())
@@ -27,6 +31,42 @@ const client = new MongoClient(uri, {
     }
 });
 
+
+
+admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+});
+
+
+const verifyFirebaseToken = async (req, res, next) => {
+    const authHeader = req.headers.authorization
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).send({
+            message: 'unauthorized access'
+        })
+    }
+    const token = authHeader.split(' ')[1]
+    try {
+        const decoded = await admin.auth().verifyIdToken(token)
+        req.decoded = decoded
+        // console.log(decoded.email)
+        next()
+    } catch (error) {
+        return res.status(401).send({
+            message: 'unauthorized access'
+        })
+    }
+}
+
+const verifyTokenByEmail = (req, res, next) => {
+    if (req.query.email !== req.decoded.email) {
+        return res.status(403).send({
+            message: 'forbidden access'
+        })
+    }
+    next()
+}
+
 async function run() {
     try {
 
@@ -41,8 +81,16 @@ async function run() {
         })
 
         // for getting all services
-        app.get("/services", async (req, res) => {
+        app.get("/services", verifyFirebaseToken, verifyTokenByEmail, async (req, res) => {
             const email = req.query.email
+
+            // if (email !== req.decoded.email) {
+            //     return res.status(403).send({
+            //         message: 'forbidden access'
+            //     })
+            // }
+
+            // console.log('req from headers', req.headers)
             const query = {}
             if (email) {
                 query.email = email
@@ -51,6 +99,7 @@ async function run() {
             const result = await cursor.toArray()
             res.send(result)
         })
+
 
         // for getting specific one service
         app.get("/services/:id", async (req, res) => {
@@ -62,6 +111,7 @@ async function run() {
             res.send(result)
         })
 
+        // for Updating
         app.patch("/services/:id", async (req, res) => {
             const id = req.params.id
 
@@ -97,7 +147,7 @@ async function run() {
         })
 
         // for getting all services
-        app.get("/reviews", async (req, res) => {
+        app.get("/reviews", verifyFirebaseToken, verifyTokenByEmail, async (req, res) => {
             const email = req.query.email
             const query = {}
             if (email) {
@@ -114,6 +164,7 @@ async function run() {
                 _id: new ObjectId(id)
             }
             const result = await reviewsCollection.findOne(query)
+            console.log(result)
             res.send(result)
         })
 
